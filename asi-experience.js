@@ -5,6 +5,13 @@
  * this script returns the site to its designed, static state.
  *
  * CHANGELOG (newest first)
+ * v1.15.0 2026-12-15  Full-site QA fixes. Endless rows re-lay their columns when a tablet rotates past 992 (they stacked in
+ *                     three rows). E-House sequence: cards narrow on small laptops so they clear the unit, and phones held
+ *                     sideways get the card beside the unit instead of under it. Partners card: the green hover keeps the
+ *                     photo and title readable on the darker card. Apply pop-up: the close button stays in reach, the
+ *                     upload button opens the picker, long file names and errors fit. Form labels focus their fields. KPI
+ *                     hero chips shrink or hide on short screens. Short landscape heroes clear the nav. Bigger touch areas
+ *                     (no visual change). "walk around the yard"; role names in lower case mid-sentence.
  * v1.14.0 2026-11-19  FAQ icons (Ben: "just the + and - rotate and not the whole square"): the +/- image (square baked in) is
  *                     redrawn inline; the grey square stays put and only the bars turn, the upright bar folding away into the -.
  * v1.13.0 2026-11-19  Partners cards (Ben): the green look is now a state, not the third card. Every card rests grey;
@@ -102,7 +109,7 @@
 (function () {
   'use strict';
   if (window.__asiExperience) return;
-  window.__asiExperience = '1.14.0';
+  window.__asiExperience = '1.15.0';
 
   var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var TOUCH = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
@@ -203,11 +210,24 @@
     '.ptn-pcard .ptn-pcard-img{transition:opacity .45s ' + EASE + '}',
     '.ptn-pcard .ptn-pcard-tint{transition:background-color .45s ' + EASE + '}',
     '.ptn-pcard h3,.ptn-pcard .ptn-pcard-desc{transition:color .45s ' + EASE + '}',
-    '.ptn-pcard.is-on,.ptn-pcard:focus-within{background-color:transparent}',
+    /* v1.15.0: the card now rests dark with white text, so the green state sets its own blend and text colours. */
     '.ptn-pcard.is-on .ptn-pcard-img,.ptn-pcard:focus-within .ptn-pcard-img{opacity:1}',
-    '.ptn-pcard.is-on .ptn-pcard-tint,.ptn-pcard:focus-within .ptn-pcard-tint{background-color:#cbe0b8}',
-    '.ptn-pcard.is-on h3,.ptn-pcard.is-on .ptn-pcard-desc,.ptn-pcard:focus-within h3,.ptn-pcard:focus-within .ptn-pcard-desc{color:#474747}',
-    '@media (hover:hover){.ptn-pcard:hover{background-color:transparent}.ptn-pcard:hover .ptn-pcard-img{opacity:1}.ptn-pcard:hover .ptn-pcard-tint{background-color:#cbe0b8}.ptn-pcard:hover h3,.ptn-pcard:hover .ptn-pcard-desc{color:#474747}}',
+    '.ptn-pcard.is-on .ptn-pcard-tint,.ptn-pcard:focus-within .ptn-pcard-tint{background-color:#cbe0b8;mix-blend-mode:hard-light}',
+    '.ptn-pcard.is-on h3,.ptn-pcard.is-on .ptn-pcard-desc,.ptn-pcard:focus-within h3,.ptn-pcard:focus-within .ptn-pcard-desc{color:#171d22!important}',
+    '@media (hover:hover){.ptn-pcard:hover .ptn-pcard-img{opacity:1}.ptn-pcard:hover .ptn-pcard-tint{background-color:#cbe0b8;mix-blend-mode:hard-light}.ptn-pcard:hover h3,.ptn-pcard:hover .ptn-pcard-desc{color:#171d22!important}}',
+    /* v1.15.0 QA */
+    '.ptn-join .btn{background-color:#e3e4e1}',
+    '@media (hover:none){.btn{position:relative}.btn::after{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px}.carousel-arrow{position:relative}.carousel-arrow::after{content:"";position:absolute;left:-3px;right:-3px;top:-6px;bottom:-6px}}',
+    '@media (max-width:1100px){.t-h2,.cta-band-title{text-wrap:balance}}',
+    '@media (max-width:991px) and (max-height:440px) and (orientation:landscape){.eh-hero,.ptn-hero{min-height:470px!important}.ptn-lockup{display:none}}',
+    '@media (max-height:500px){.kpi-chips{display:none}}',
+    '@media (max-width:991px) and (max-height:500px) and (orientation:landscape){.asi-seq-stage [data-asi-seq-card] .t-subhead-2{font-size:min(22px,5.6vh)}}',
+    '@media (min-width:768px) and (min-height:501px) and (max-height:720px),(min-width:1920px) and (max-height:960px){.kpi-chips{scale:.72;transform-origin:50% 100%}}',
+    '.ct-upload{height:auto;min-height:32px;overflow:visible}',
+    '.ct-upload .w-file-upload-success,.ct-upload .w-file-upload-file{max-width:100%}',
+    '.ct-upload .w-file-upload-file-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.ct-input:focus,.ct-select:focus,.ptn-input:focus{border-color:#171d22}',
+    '.ptn-input{font-family:"FK Grotesk Neue",sans-serif}',
     '[data-asi-selector] [data-asi-item],[data-asi-accordion] [data-asi-item]{cursor:pointer;transition:opacity .35s,background-color .35s,color .35s}',
     '.asi-pane-off{position:absolute!important;left:0;top:0;width:100%;height:100%;opacity:0;pointer-events:none}',
     '[data-asi-pane]{transition:opacity .5s ' + EASE + '}',
@@ -235,9 +255,9 @@
     '.asi-modal.is-open{background:rgba(23,29,34,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}',
     '.asi-modal-dialog{position:relative;width:min(1100px,100%);max-height:calc(100svh - 32px);overflow:auto;overscroll-behavior:contain;border-radius:16px;padding:56px 8px 24px;opacity:0;transform:translateY(24px) scale(.98);transition:opacity .4s ' + EASE + ',transform .5s ' + EASE + ';box-shadow:0 24px 80px rgba(0,0,0,.28)}',
     '.asi-modal.is-open .asi-modal-dialog{opacity:1;transform:none}',
-    '.asi-modal-x{position:absolute;top:12px;right:12px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:rgba(23,29,34,.06);color:#171d22;cursor:pointer;transition:background-color .2s}',
-    '.asi-modal-x:hover{background:rgba(23,29,34,.12)}',
-    '@media (max-width:767px){.asi-modal{padding:0;align-items:flex-end}.asi-modal-dialog{max-height:calc(100svh - 24px);border-radius:16px 16px 0 0;padding-top:52px;transform:translateY(40px)}}',
+    '.asi-modal-x{position:sticky;top:-44px;z-index:3;margin:-44px 4px 4px auto;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:#e3e4e1;color:#171d22;cursor:pointer;transition:background-color .2s}',
+    '.asi-modal-x:hover{background:#d5d6d3}',
+    '@media (max-width:767px){.asi-modal{padding:0;align-items:flex-end}.asi-modal-dialog{max-height:calc(100svh - 24px);border-radius:16px 16px 0 0;padding-top:52px;transform:translateY(40px)}.asi-modal-x{top:-40px}}',
     '.asi-live{position:absolute;left:0;top:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .8s;background:transparent}',
     '.asi-live.asi-on{opacity:1}',
     '.asi-live-on [data-asi-hotspot],.asi-live-on [data-asi-tag]{display:none!important}',
@@ -413,7 +433,7 @@
         var lead = document.createElement('span'); lead.className = 'asi-role-lead'; intro.insertBefore(lead, intro.firstChild);
         var say = function () {
           var o = sel.options[sel.selectedIndex], real = o && o.value && !/not-sure|not listed/i.test(o.value);
-          lead.textContent = real ? 'You\u2019re applying for ' + o.text + '. ' : '';
+          lead.textContent = real ? 'You\u2019re applying for ' + o.text.toLowerCase() + '. ' : '';
         };
         say(); sel.addEventListener('change', say);
       }
@@ -421,6 +441,16 @@
     $$('.faq-item').forEach(function (it) {
       var a = $('.faq-a', it);
       if (a && /^\s*\[COPY PENDING/i.test(a.textContent)) { it.style.display = 'none'; it.setAttribute('data-asi-pending', ''); }
+    });
+    /* v1.15.0: "E-House" stays on one line in page titles (non-breaking hyphen; the page source keeps the plain one). */
+    $$('h1').forEach(function (h) { h.childNodes.forEach(function (n) { if (n.nodeType === 3 && /E-House/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/E-House/g, 'E\u2011House'); }); });
+    /* v1.15.0: Webflow left the labels' "for" empty (and the upload button's pointing at no field). */
+    $$('form label').forEach(function (l) {
+      var up = l.closest('.w-file-upload');
+      if (up) { var fi = $('input[type=file]', up); if (fi && fi.id) l.setAttribute('for', fi.id); return; }
+      if (l.getAttribute('for')) return;
+      var f = l.parentNode && $('input:not([type=hidden]):not([type=file]), select, textarea', l.parentNode);
+      if (f) { if (!f.id) f.id = 'asi-f-' + (f.name || 'field').toLowerCase().replace(/[^a-z0-9]+/g, '-'); l.setAttribute('for', f.id); }
     });
     $$('input[placeholder="Example text"], textarea[placeholder="Example text"]').forEach(function (f) { f.removeAttribute('placeholder'); });
   }
@@ -1090,7 +1120,7 @@
   var PLANT_ITEMS = [
     { id: 'hopper', label: 'Dump hopper', sub: 'Level-driven feed', body: 'Hopper level sets the feeder speed, so the primary runs choke-fed instead of starving and flooding.', metric: ['Dump hopper', 74, '% level'] },
     { id: 'jaw', label: 'Primary jaw', sub: 'Motor load, live', body: 'Motor load and chamber level stream to the control room, so the feeder backs off before a stall, not after.', metric: ['Primary jaw CR-1', 212, 'A'] },
-    { id: 'pile', label: 'Surge pile', sub: 'Tonnage on hand', body: 'Belt scales keep a running tonnage for every pile, ready for the morning report without a walk round the yard.', metric: ['Surge pile', 1240, 'Tons'] },
+    { id: 'pile', label: 'Surge pile', sub: 'Tonnage on hand', body: 'Belt scales keep a running tonnage for every pile, ready for the morning report without a walk around the yard.', metric: ['Surge pile', 1240, 'Tons'] },
     { id: 'screen', label: 'Screens', sub: 'Vibration and bearing heat', body: 'Vibration and temperature are trended on every deck, so wear shows up as a curve on a screen, not a shutdown.', metric: ['Screen SC-1', 71, 'A'] },
     { id: 'cone', label: 'Cone crushers', sub: 'Setting held to spec', body: 'Setting, power draw and cavity level are logged continuously, and the automation trims the setting to keep the product in spec.', metric: ['Secondary cone CR-2', 238, 'A'] },
     { id: 'stacker', label: 'Radial stackers', sub: 'Pile patterns, automated', body: 'Stackers swing and raise on a programmed pattern, so piles stay clean and segregation stays low.', metric: ['Stacker S-1', 22, 'A'] },
@@ -1235,6 +1265,8 @@
      v1.1.0 modules (review round, Phase 2)
      ===================================================================================================== */
   var DESK = window.matchMedia ? window.matchMedia('(min-width: 992px)') : { matches: true };
+  /* v1.15.0: a phone held sideways */
+  var LAND = window.matchMedia ? window.matchMedia('(max-width: 991px) and (max-height: 500px) and (orientation: landscape)') : { matches: false };
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   /* The page is zoomed x1.333 at >=1920 (site head code). Layout px = screen px / zoom. */
   function zoomOf() { var z = parseFloat(getComputedStyle(document.documentElement).zoom); return z > 0 ? z : 1; }
@@ -1463,12 +1495,16 @@
       }
       /* Grid tracks (Partners, Contact at desktop) would wrap the copies onto new rows: lay them out as one row
          of columns the same width as the designed ones. */
+      function lay() {   /* v1.15.0: also on resize; a tablet turned past 992 goes from a flex row to the grid */
+      track.style.gridTemplateColumns = track.style.gridAutoFlow = track.style.gridAutoColumns = '';
       var gcs = getComputedStyle(track);
       if (gcs.display === 'grid' || gcs.display === 'inline-grid') {
         var n = gcs.gridTemplateColumns.split(' ').filter(Boolean).length || orig.length, gap = parseFloat(gcs.columnGap) || 0;
         track.style.gridTemplateColumns = 'none'; track.style.gridAutoFlow = 'column';
         track.style.gridAutoColumns = 'calc((100% - ' + ((n - 1) * gap) + 'px) / ' + n + ')';
       }
+      }
+      lay();
       var before = orig.map(clone), after = orig.map(clone);
       before.forEach(function (c) { track.insertBefore(c, orig[0]); });
       after.forEach(function (c) { track.appendChild(c); });
@@ -1488,7 +1524,7 @@
       }
       home();
       window.addEventListener('load', home);
-      window.addEventListener('resize', function () { var W = setW(); var s = track.scrollLeft % W; track.scrollLeft = W + s; });
+      window.addEventListener('resize', function () { lay(); var W = setW(); if (W <= 0) return; var s = track.scrollLeft % W; track.scrollLeft = W + s; });
       var t;
       track.addEventListener('scroll', function () { clearTimeout(t); t = setTimeout(wrap, 160); }, { passive: true });
       if ('onscrollend' in window) track.addEventListener('scrollend', wrap);
@@ -1644,16 +1680,17 @@
         cur = f; if (!im) return;
         var W = canvas.width, H = canvas.height, s = Math.min(W / im.naturalWidth, H / im.naturalHeight);
         var w = im.naturalWidth * s, h = im.naturalHeight * s, x = (W - w) / 2, y = (H - h) / 2;
-        if (on === 'mob') {
+        if (on !== 'desk') {
           /* phones (v1.7.1, Ben: "keep the E-House in the centre on mobile and make it a bit bigger"): the camera
              follows the container. Each frame's box (container, cables, cabinet) is measured as it loads; its centre,
              smoothed over neighbouring frames, lands in the middle of the room between the nav and the card. One
              steady scale for the whole sequence: the widest box fills 88% of the screen, capped to fit that room. */
-          var dpr = W / (canvas.clientWidth || W), top = 76 * dpr, bot = H - (cardH + 32) * dpr;
+          var dpr = W / (canvas.clientWidth || W), top = 76 * dpr, bot = H - (cardH + 32) * dpr, room = W;
+          if (on === 'land') { top = 12 * dpr; bot = H - 12 * dpr; room = W - (cardW + 16) * dpr; }   /* v1.15.0: card beside it */
           var c = centreAt(f), ext = extent();
-          s = Math.min(W * 0.88 / (ext[0] * im.naturalWidth), Math.max(1, bot - top) * 0.9 / (ext[1] * im.naturalHeight));
+          s = Math.min(room * 0.88 / (ext[0] * im.naturalWidth), Math.max(1, bot - top) * 0.9 / (ext[1] * im.naturalHeight));
           w = im.naturalWidth * s; h = im.naturalHeight * s;
-          x = W / 2 - c[0] * w; y = (top + bot) / 2 - c[1] * h;
+          x = room / 2 - c[0] * w; y = (top + bot) / 2 - c[1] * h;
         }
         if (!bg) bg = sampleBg(im);
         ctx.fillStyle = 'rgb(' + bg + ')'; ctx.fillRect(0, 0, W, H);
@@ -1706,12 +1743,12 @@
           var d = g.getImageData(0, 0, 1, 1).data; return d[0] + ',' + d[1] + ',' + d[2];
         } catch (e) { return '245,243,241'; }
       }
-      var cardH = 0, lastW = 0;
+      var cardH = 0, cardW = 0, lastW = 0;
       /* 'desk' (992+): cards beside the scene, middle of the screen. 'mob' (v1.7.0, Ben: "mobile needs the scrolling
          animation with the cards fixed at the bottom and changing"): the same pinned, scrubbed scene, cards held at
          the bottom of the screen and cross-faded as their frame ranges pass. */
       function layout() {
-        var want = DESK.matches ? 'desk' : 'mob';
+        var want = DESK.matches ? 'desk' : LAND.matches ? 'land' : 'mob';
         if (want === on) return;
         on = want; lastW = 0;
         if (!built) build();
@@ -1721,20 +1758,21 @@
         cards.forEach(function (c) {
           stage.appendChild(c.el);
           c.el.style.cssText = on === 'desk'
-            ? 'position:absolute;top:50%;' + (c.side === 'left' ? 'left' : 'right') + ':max(20px,calc(50% - 680px));transform:translateY(-50%);max-width:420px;opacity:0;transition:opacity .45s, transform .45s;pointer-events:none;z-index:1'
+            ? 'position:absolute;top:50%;' + (c.side === 'left' ? 'left' : 'right') + ':max(20px,calc(50% - 680px));transform:translateY(-50%);max-width:min(420px,32vw);opacity:0;transition:opacity .45s, transform .45s;pointer-events:none;z-index:1'
+            : on === 'land' ? 'position:absolute;top:50%;right:16px;transform:translateY(-50%);width:min(46vw,400px);max-width:none;max-height:calc(100% - 16px);margin:0;opacity:0;transition:opacity .4s, transform .4s;pointer-events:none;z-index:1'
             : 'position:absolute;left:16px;right:16px;top:auto;bottom:calc(16px + env(safe-area-inset-bottom, 0px));width:auto;max-width:none;margin:0;transform:translateY(16px);opacity:0;transition:opacity .4s, transform .4s;pointer-events:none;z-index:1';
         });
       }
       function size() {
         if (!on) return;
-        var dpr = Math.min(2, window.devicePixelRatio || 1), mob = on === 'mob';
+        var dpr = Math.min(2, window.devicePixelRatio || 1), mob = on !== 'desk';
         /* phones: the stage is the smallest visible viewport, so a card is never behind the browser's toolbar, and
            the section is only re-measured when the width changes (the toolbar collapsing must not jump the page) */
         if (mob) {
           if (stage.clientWidth === lastW && canvas.width) return;
           lastW = stage.clientWidth;
           stage.style.height = (window.CSS && CSS.supports && CSS.supports('height', '100svh')) ? '100svh' : window.innerHeight + 'px';
-          cardH = 0; cards.forEach(function (c) { cardH = Math.max(cardH, c.el.offsetHeight); });
+          cardH = 0; cardW = 0; cards.forEach(function (c) { cardH = Math.max(cardH, c.el.offsetHeight); cardW = Math.max(cardW, c.el.offsetWidth); });
         } else stage.style.height = Math.round(window.innerHeight / zoomOf()) + 'px';
         var vh = stage.clientHeight;
         sec.style.overflow = 'clip'; sec.style.paddingBottom = '0px';
@@ -1750,7 +1788,7 @@
         var pr = total > 0 ? clamp((-r.top - top) / total, 0, 1) : 0;
         var f = Math.min(count - 1, Math.round(pr * (count - 1)));
         draw(f);
-        var dk = on === 'desk';
+        var dk = on !== 'mob';
         cards.forEach(function (c) { var vis = f >= c.from && f <= c.to; c.el.style.opacity = vis ? '1' : '0'; c.el.style.pointerEvents = vis ? 'auto' : 'none'; c.el.style.transform = 'translateY(' + (dk ? (vis ? '-50%' : 'calc(-50% + 16px)') : (vis ? '0' : '16px')) + ')'; });
         ticks.forEach(function (t) { t.el.classList.toggle('asi-ticked', f >= t.at); });
       });
