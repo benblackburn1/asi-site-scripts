@@ -5,6 +5,9 @@
  * this script returns the site to its designed, static state.
  *
  * CHANGELOG (newest first)
+ * v1.15.1 2026-12-15  QA round 2. Carousel arrows step by the first VISIBLE card (Home's "What we do" row starts with hidden
+ *                     cards, so Safari moved a few pixels per tap). The open phone menu scrolls when it is taller than the
+ *                     screen. Home hero labels stay on their piles on 1920+ screens (zoom) and hide on short landscape.
  * v1.15.0 2026-12-15  Full-site QA fixes. Endless rows re-lay their columns when a tablet rotates past 992 (they stacked in
  *                     three rows). E-House sequence: cards narrow on small laptops so they clear the unit, and phones held
  *                     sideways get the card beside the unit instead of under it. Partners card: the green hover keeps the
@@ -109,7 +112,7 @@
 (function () {
   'use strict';
   if (window.__asiExperience) return;
-  window.__asiExperience = '1.15.0';
+  window.__asiExperience = '1.15.1';
 
   var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var TOUCH = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
@@ -219,7 +222,10 @@
     '.ptn-join .btn{background-color:#e3e4e1}',
     '@media (hover:none){.btn{position:relative}.btn::after{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px}.carousel-arrow{position:relative}.carousel-arrow::after{content:"";position:absolute;left:-3px;right:-3px;top:-6px;bottom:-6px}}',
     '@media (max-width:1100px){.t-h2,.cta-band-title{text-wrap:balance}}',
-    '@media (max-width:991px) and (max-height:440px) and (orientation:landscape){.eh-hero,.ptn-hero{min-height:470px!important}.ptn-lockup{display:none}}',
+    '@media (max-width:991px) and (max-height:440px) and (orientation:landscape){.eh-hero,.ptn-hero,.agg-hero{min-height:480px!important}.ptn-lockup{display:none}}',
+    '@media (max-width:991px) and (max-height:600px){.home-hero-chips{display:none}}',
+    '@media (max-width:991px){.nav-mobile.asi-open{max-height:calc(100svh - 93px);overflow-y:auto!important;overscroll-behavior:contain}}',
+    '@media (max-width:340px){.agg-plant-title{font-size:11.4vw!important}.svc-control-title{font-size:12.6vw!important}}',
     '@media (max-height:500px){.kpi-chips{display:none}}',
     '@media (max-width:991px) and (max-height:500px) and (orientation:landscape){.asi-seq-stage [data-asi-seq-card] .t-subhead-2{font-size:min(22px,5.6vh)}}',
     '@media (min-width:768px) and (min-height:501px) and (max-height:720px),(min-width:1920px) and (max-height:960px){.kpi-chips{scale:.72;transform-origin:50% 100%}}',
@@ -836,7 +842,7 @@
       var ownPad = getComputedStyle(track).scrollPaddingLeft !== 'auto';
       function pad() { if (ownPad) return; var s = getComputedStyle(track); track.style.scrollPaddingLeft = s.paddingLeft; track.style.scrollPaddingRight = s.paddingRight; }
       pad(); window.addEventListener('resize', pad);
-      function step() { var c = track.children[0]; if (!c) return track.clientWidth * 0.8; var gap = parseFloat(getComputedStyle(track).columnGap) || 20; return c.getBoundingClientRect().width + gap; }
+      function step() { var c = $$(':scope > *', track).filter(function (k) { return k.offsetWidth > 0; })[0]; if (!c) return track.clientWidth * 0.8; var gap = parseFloat(getComputedStyle(track).columnGap) || 20; return c.getBoundingClientRect().width + gap; }
       var prev = $('[data-asi-prev]', sec), next = $('[data-asi-next]', sec);
       if (prev) prev.addEventListener('click', function () { track.scrollBy({ left: -step(), behavior: RM ? 'auto' : 'smooth' }); });
       if (next) next.addEventListener('click', function () { track.scrollBy({ left: step(), behavior: RM ? 'auto' : 'smooth' }); });
@@ -1239,8 +1245,8 @@
       var W, H, s, ox, oy, base = [];
       function measure() {
         W = root.clientWidth; H = root.clientHeight; s = Math.max(W / T.w, H / T.h); ox = (W - T.w * s) / 2; oy = (H - T.h * s) / 2;
-        var rr = root.getBoundingClientRect();
-        base = chips.map(function (c) { c.style.transform = ''; var r = c.getBoundingClientRect(); return [((r.left - rr.left) + r.width / 2 - ox) / s, ((r.top - rr.top) + r.height - oy) / s]; });
+        var rr = root.getBoundingClientRect(), z = zoomOf();   /* v1.15.1: rects are screen px, the rest layout px */
+        base = chips.map(function (c) { c.style.transform = ''; var r = c.getBoundingClientRect(); return [((r.left - rr.left + r.width / 2) / z - ox) / s, ((r.top - rr.top + r.height) / z - oy) / s]; });
       }
       measure(); window.addEventListener('resize', measure);
       function mAt(t) { var f = Math.min(T.m.length - 1, Math.max(0, t * T.fps)), i = Math.floor(f), j = Math.min(T.m.length - 1, i + 1), a = f - i; return T.m[i].map(function (v, k) { return v + (T.m[j][k] - v) * a; }); }
