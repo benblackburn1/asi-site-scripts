@@ -5,6 +5,12 @@
  * this script returns the site to its designed, static state.
  *
  * CHANGELOG (newest first)
+ * v1.16.0 2026-12-16  Live KPI dashboards: new kpiDashboards module. A [data-asi-kpi="<view>"] mount holds a still of the
+ *                     finished view; on pages that have one, asi-kpi.js is fetched from this file's own commit and draws
+ *                     the live view in its place (needles swing up, trends draw to "now", bars rise, then the tons per
+ *                     hour reading drifts). A mount inside a selector pane replays each time its pane is shown. No
+ *                     mount, no request; a failed load leaves the still. [data-asi-caption] lines swap with the KPI
+ *                     tabs (kpi-cap-off on all but the shown pane's line).
  * v1.15.1 2026-12-15  QA round 2. Carousel arrows step by the first VISIBLE card (Home's "What we do" row starts with hidden
  *                     cards, so Safari moved a few pixels per tap). The open phone menu scrolls when it is taller than the
  *                     screen. Home hero labels stay on their piles on 1920+ screens (zoom) and hide on short landscape.
@@ -112,7 +118,7 @@
 (function () {
   'use strict';
   if (window.__asiExperience) return;
-  window.__asiExperience = '1.15.1';
+  window.__asiExperience = '1.16.0';
 
   var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var TOUCH = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
@@ -315,7 +321,7 @@
      script runs after the page has already loaded. */
   function boot() {
     [forms, careersModal, photoChips, navMenus, navPanels, navAutoHide, reveals, splitHeads, eyebrowPulse, faqs, loops, carousels, selectors, accordions, charts, counters, hotspots, videos, liveViews, liveChips, followers,
-      cascades, stacks, readthroughs, progressLines, orbits, diagrams, sequences, anchors, partnerCards]
+      cascades, stacks, readthroughs, progressLines, orbits, diagrams, sequences, anchors, partnerCards, kpiDashboards]
       .forEach(function (fn) { safe(fn.name, fn)(); });
   }
 
@@ -1827,6 +1833,55 @@
       window.addEventListener('touchstart', function () { touching = true; clearTimeout(idle); }, { passive: true });
       window.addEventListener('touchend', function () { touching = false; clearTimeout(idle); idle = setTimeout(settle, 220); }, { passive: true });
     });
+  }
+
+  /* ---------- v1.16.0: live KPI dashboards ----------
+     [data-asi-kpi="full|tph|tons|dumps|speed|home|week"] holds a still of the finished view. asi-kpi.js rides the same
+     commit as this file (see selfBase) and is fetched only when a page has a mount. It draws each view in place of its
+     still and plays it once in view; a mount inside a [data-asi-pane] replays whenever wireSet shows that pane (the pane
+     loses asi-pane-off). Reduced motion is handled in asi-kpi.js: the finished view, nothing moves. */
+  function kpiDashboards() {
+    kpiCaptions();
+    var mounts = $$('[data-asi-kpi]');
+    if (!mounts.length) return;
+    function wire() {
+      var K = window.ASIKPI; if (!K) return;
+      mounts.forEach(function (m) {
+        var c = K.mount(m); if (!c) return;
+        var pane = m.closest('[data-asi-pane]'); if (!pane || !('MutationObserver' in window)) return;
+        var off = pane.classList.contains('asi-pane-off') || pane.classList.contains('u-hide');
+        new MutationObserver(function () {
+          var now = pane.classList.contains('asi-pane-off') || pane.classList.contains('u-hide');
+          if (off && !now) c.replay();
+          off = now;
+        }).observe(pane, { attributes: true, attributeFilter: ['class'] });
+      });
+    }
+    if (window.ASIKPI) { wire(); return; }
+    if (!BASE) return;
+    var sc = document.createElement('script');
+    sc.src = BASE + 'asi-kpi.js'; sc.async = true;
+    sc.onload = safe('kpiDashboards', wire);
+    (document.head || document.documentElement).appendChild(sc);
+  }
+  /* One caption per tab: [data-asi-caption] lines (in pane order) share one grid cell in the Designer, so the
+     block is as tall as the longest line and nothing shifts. All but the first carry kpi-cap-off (hidden, keeps
+     its space), which is what a visitor without script sees. The line whose index matches the shown pane loses
+     kpi-cap-off; it follows wireSet through the panes' classes, so clicks, keys and auto-advance all move it. */
+  function kpiCaptions() {
+    var caps = $$('[data-asi-caption]'); if (!caps.length) return;
+    var sec = closestSection(caps[0]), panes = $$('[data-asi-pane]', sec);
+    if (panes.length !== caps.length) return;
+    function sync() {
+      var on = -1;
+      panes.forEach(function (p, k) { if (on < 0 && !p.classList.contains('asi-pane-off') && !p.classList.contains('u-hide')) on = k; });
+      if (on < 0) return;
+      caps.forEach(function (c, k) { c.classList.toggle('kpi-cap-off', k !== on); c.setAttribute('aria-hidden', k === on ? 'false' : 'true'); });
+    }
+    sync();
+    if (!('MutationObserver' in window)) return;
+    var mo = new MutationObserver(sync);
+    panes.forEach(function (p) { mo.observe(p, { attributes: true, attributeFilter: ['class'] }); });
   }
 
   onReady(boot);
