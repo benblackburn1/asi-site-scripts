@@ -14,6 +14,13 @@
  * until replayed). Reduced motion draws the finished view and nothing moves.
  *
  * CHANGELOG (newest first)
+ * v1.0.1  2026-12-16  Review fixes. Panes lay out by shape (16:9, about 4:3, square): the 4:3 panes at 992-1279 and 480-767
+ *                     get their own arrangements, and "Speed today" keeps at least 110 px of plot. On 16:9 panes under 430 px
+ *                     tall the feeder gauge leads with C11 and C36 as figures. The tablet screen gets a square layout at
+ *                     480-767. No text is cut short: one label per figure ("C2 average", "C3 average"), captions wrap.
+ *                     Every non-zero hour bar shows its value and "12 PM" always keeps its label; weekday values stay in
+ *                     full. "72%" in one style. The live reading stays within 709-721 and its unit no longer slides.
+ *                     Muted text is 5.0:1 on white.
  * v1.0.0  2026-12-16  First release: seven views, gauges, 24-hour trends that stop at now, weekday and hourly bars,
  *                     the hourly dump list and the big total. Plays in about 1.4 s, then the tons-per-hour reading
  *                     drifts. Trend scatter comes from a fixed seed, so every load draws the same day.
@@ -47,7 +54,7 @@
       feeder: { on: 420, steps: [[420, 30], [424, 50], [430, 64], [437, 72]], band: [70, 78], dip: [570, 4, 35], end: 72 },
       c11: { on: 428, steps: [[428, 50], [433, 66], [440, 75]], band: [74, 80], end: 78 }
     },
-    drift: 0.03                                                               /* the live TPH wanders +/- 3% */
+    drift: 6                                                                  /* the live TPH wanders 709..721 */
   };
 
   var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -64,7 +71,8 @@
   var css = [
     '[data-asi-kpi]>img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block}',
     '[data-asi-kpi="full"]{aspect-ratio:16/9;height:auto}',
-    '@media (max-width:767px){[data-asi-kpi="full"]{aspect-ratio:9/16}}',
+    '@media (min-width:480px) and (max-width:767px){[data-asi-kpi="full"]{aspect-ratio:1/1}}',
+    '@media (max-width:479px){[data-asi-kpi="full"]{aspect-ratio:9/16}}',
     '.ak{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;border-radius:inherit;font-family:' + FONT + ';font-weight:400;line-height:1.2;text-align:left;letter-spacing:0;color:' + C.slate + ';-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-user-select:none;user-select:none}',
     '.ak *{box-sizing:border-box;margin:0}',
     '.ak svg{display:block;overflow:visible}',
@@ -74,29 +82,29 @@
     /* header strip, like the HMI the stills came from */
     '.ak-hd{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;background:' + C.slate + ';color:#fff;white-space:nowrap}',
     '.ak-mark{display:block;fill:#fff;flex:none}',
-    '.ak-hd-t{font-weight:500;margin-left:10px;overflow:hidden;text-overflow:ellipsis}',
+    '.ak-hd-t{font-weight:500;margin-left:10px}',
     '.ak-hd-r{margin-left:auto;display:flex;align-items:center;color:rgba(255,255,255,.66);flex:none}',
     '.ak-live{display:inline-flex;align-items:center;color:' + C.green + ';font-weight:500}',
     '.ak-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:' + C.green + ';margin-right:6px;box-shadow:0 0 0 3px rgba(138,225,77,.18)}',
     '.ak-grid{position:absolute;left:0;right:0;bottom:0;display:grid}',
     '.ak-k{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:#fff;border-radius:7px;box-shadow:0 0 0 1px rgba(23,29,34,.06),0 1px 2px rgba(23,29,34,.04)}',
     '.ak-dark .ak-k{background:none;box-shadow:none;border-radius:0}',
-    '.ak-t{font-size:12px;font-weight:500;color:#4d555b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}',
+    '.ak-t{font-size:12px;font-weight:500;color:#4d555b;line-height:1.25;flex:none}',
     '.ak-dark .ak-t{color:#fff}',
     '.ak-b{position:relative;flex:1 1 auto;min-height:0}',
     '.ak-b>svg{position:absolute;left:0;top:0}',
     '.ak-n{display:inline-block;text-align:left;white-space:nowrap}',
     '.ak-li .ak-n{text-align:right}',
-    '.ak-u{font-weight:500;color:#6b7378;white-space:nowrap}',
+    '.ak-u{font-weight:500;color:#687075;white-space:nowrap}',
     '.ak-dark .ak-u{color:rgba(255,255,255,.62)}',
-    '.ak-cap{font-size:12px;color:#6b7378;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.ak-cap{font-size:12px;color:#687075;line-height:1.35}',
     '.ak-dark .ak-cap{color:rgba(255,255,255,.62)}',
     /* dump list */
     '.ak-list{position:absolute;left:0;top:0;width:100%;height:100%;display:flex;flex-direction:column}',
     '.ak-li{display:flex;align-items:center;justify-content:space-between;flex:1 1 0;min-height:0;font-size:12px;border-top:1px solid #eceeea;white-space:nowrap}',
     '.ak-li:first-child{border-top:0}',
     '.ak-li b{font-weight:500}',
-    '.ak-li.is-zero b{color:#a3a9ad;font-weight:400}',
+    '.ak-li.is-zero b{color:#687075;font-weight:400}',
     '.ak-li.is-now span{color:' + C.slate + ';font-weight:500}',
     '.ak-li .ak-dot{width:5px;height:5px;margin:0 0 0 6px;vertical-align:1px}',
     '.ak-li-tot{font-weight:500;border-top:0;border-bottom:1px solid ' + C.slate + '}',
@@ -107,7 +115,7 @@
     '.ak-stats{display:flex;flex-direction:column;justify-content:center}',
     '.ak-stat+.ak-stat{margin-top:10px;padding-top:10px;border-top:1px solid #eceeea}',
     '.ak-dark .ak-stat+.ak-stat{border-top-color:rgba(255,255,255,.14)}',
-    '.ak-legend{display:flex;flex-wrap:nowrap;font-size:12px;color:#4d555b;white-space:nowrap;flex:none;overflow:hidden}',
+    '.ak-legend{display:flex;flex-wrap:wrap;font-size:12px;color:#4d555b;white-space:nowrap;flex:none}',
     '.ak-legend span{display:inline-flex;align-items:center;margin-right:12px}',
     '.ak-legend i{display:inline-block;width:10px;height:2px;border-radius:1px;margin-right:5px}',
     '.ak-legend b{font-weight:500;color:' + C.slate + ';margin-left:4px}'
@@ -232,7 +240,7 @@
       /* the box of the whole gauge (arc, scale labels, value) around a hub at 0,0, for a given radius */
       function ext(r) {
         var b = clamp(r * 0.2, 5, 18), f = clamp(r * 0.3, 14, 34), u = Math.max(12, f * 0.46);
-        var vw0 = textW(vs, f, 700) + textW(o.unit, u, 500) + 4, ew = Math.max(textW(tk(g.min), 12), textW(tk(g.max), 12));
+        var vw0 = o.unit === '%' ? textW(vs + '%', f, 700) : textW(vs, f, 700) + textW(o.unit, u, 500) + 4, ew = Math.max(textW(tk(g.min), 12), textW(tk(g.max), 12));
         var bl = vw0 > 1.5 * r || (!tiny && vw0 / 2 + 6 > 0.866 * r - ew / 2);
         if (bl) { f = 15; u = 12; }
         var x0 = -(r + b / 2), x1 = r + b / 2, y0 = -(r + b / 2), y1 = r * 0.5 + b / 2;
@@ -247,7 +255,7 @@
             box(px - tw / 2, px + tw / 2, py - 10, py + 3);
           });
         }
-        var vw = textW(vs, f, 700) + textW(o.unit, u, 500) + 4;
+        var vw = vw0;
         var vy = bl ? r * 0.5 + b / 2 + (tiny ? 4 : 13) + f + 2 : r * 0.52 + f * 0.32;
         box(-vw / 2, vw / 2, vy - f * 0.75, vy + 3);
         return { x0: x0, x1: x1, y0: y0, y1: y1, b: b, f: f, u: u, bl: bl, vy: vy };
@@ -270,7 +278,7 @@
       [[a0, a1 - gap, C.red], [a1 + gap, a2 - gap, C.amber], [a2 + gap, a3, C.band]].forEach(function (b) {
         s('path', { d: arc(b[0], b[1], R), fill: 'none', stroke: b[2], 'stroke-width': f1(B) }, svg);
       });
-      var lc = dark ? 'rgba(255,255,255,.62)' : '#6b7378';
+      var lc = dark ? 'rgba(255,255,255,.62)' : '#687075';
       if (!tiny) [[g.red, a1], [g.green, a2]].forEach(function (q) {
         var tw = textW(tk(q[0]), 12), p1 = pt(q[1], R + B / 2 + 1.5), p2 = pt(q[1], R + B / 2 + 5), pl = pt(q[1], labR(R, B, q[1], tw));
         s('line', { x1: f1(p1[0]), y1: f1(p1[1]), x2: f1(p2[0]), y2: f1(p2[1]), stroke: lc, 'stroke-width': 1 }, svg);
@@ -289,17 +297,18 @@
       s('circle', { cx: f1(cx), cy: f1(cy), r: f1(bw + 2.6), fill: nc }, svg);
       s('circle', { cx: f1(cx), cy: f1(cy), r: 1.6, fill: dark ? C.slate : '#fff' }, svg);
       var vy = cy + ex.vy;
-      valT = s('text', { x: f1(cx), y: f1(vy), 'text-anchor': 'middle', 'font-size': f1(fs), 'font-weight': 700 }, svg);
-      c.num = s('tspan', {}, valT); c.unit = s('tspan', { 'font-size': f1(us), 'font-weight': 500, dx: o.unit === '%' ? 1 : f1(fs * 0.16) }, valT);
-      c.unit.textContent = o.unit;
-      c.unit.setAttribute('fill', lc);
+      var pc = o.unit === '%', nw = textW(vs + (pc ? '%' : ''), fs, 700), ug = pc ? 0 : Math.round(fs * 0.18), uw = pc ? 0 : textW(o.unit, us, 500);
+      var nx = cx - (nw + ug + uw) / 2 + nw;
+      c.num = s('text', { x: f1(nx), y: f1(vy), 'text-anchor': 'end', 'font-size': f1(fs), 'font-weight': 700 }, svg);
+      c.unit = s('text', { x: f1(nx + ug), y: f1(vy), 'text-anchor': 'start', 'font-size': f1(us), 'font-weight': 500, fill: lc }, svg);
+      c.unit.textContent = pc ? '' : o.unit;
       paint();
     };
     function paint() {
       if (!needle) return;
       var v = o.value() * easeOut(P);
       needle.setAttribute('transform', 'rotate(' + f1(ang(v) * 180 / Math.PI) + ' ' + f1(cx) + ' ' + f1(cy) + ')');
-      c.num.textContent = fmt(v);
+      c.num.textContent = fmt(v) + (o.unit === '%' ? '%' : '');
       var zz = zone(o.value());
       c.num.setAttribute('fill', dark ? [C.red, C.amber, C.green][zz] : [C.redTxt, C.amberTxt, C.greenTxt][zz]);
     }
@@ -314,14 +323,18 @@
     var c = card(o.title), P = 0, clipR, nowX, x0, sx, sy, y1, lines = [], dot, dotHalo, legendEl;
     if (o.legend) {
       legendEl = h('div', 'ak-legend', null);
-      o.legend.forEach(function (lg) { var sp = h('span', '', legendEl); var i = h('i', '', sp); i.style.background = lg.color; h('em', '', sp, lg.label).style.fontStyle = 'normal'; var b = h('b', '', sp, lg.value); lg.el = b; });
+      o.legend.forEach(function (lg) { var sp = h('span', '', legendEl); var i = h('i', '', sp); i.style.background = lg.color; lg.name = h('em', '', sp, lg.label); lg.name.style.fontStyle = 'normal'; var b = h('b', '', sp, lg.value); lg.el = b; });
       c.el.appendChild(legendEl);
       legendEl.style.marginTop = '6px';
     }
     c.draw = function () {
+      if (o.legend) {
+        var lw = 0, full = 0; o.legend.forEach(function (lg) { full += 27 + textW(lg.label + ' ', 12) + textW(lg.value, 12, 500); lw += 27 + textW((lg.short || lg.label) + ' ', 12) + textW(lg.value, 12, 500); });
+        var useShort = full > c.body.clientWidth; o.legend.forEach(function (lg) { lg.name.textContent = useShort && lg.short ? lg.short : lg.label; });
+      }
       var z = bodySize(c), w = z.w, hh = z.h; if (w < 20 || hh < 20) return;
       var svg = newSvg(c.body, w, hh), dark = o.dark;
-      var axC = dark ? 'rgba(255,255,255,.6)' : '#7a8186', grid = dark ? 'rgba(255,255,255,.12)' : '#eceeea', base = dark ? 'rgba(255,255,255,.28)' : '#d6d9d4';
+      var axC = dark ? 'rgba(255,255,255,.6)' : '#687075', grid = dark ? 'rgba(255,255,255,.12)' : '#eceeea', base = dark ? 'rgba(255,255,255,.28)' : '#d6d9d4';
       var ticks = thin(o.ticks, hh - 28);
       var labW = 0; ticks.forEach(function (t) { labW = Math.max(labW, textW(o.tickFmt(t), 12)); });
       x0 = Math.ceil(labW) + 8; var x1 = w - 2, y0 = 8; y1 = hh - 20;
@@ -410,7 +423,7 @@
     c.draw = function () {
       var z = bodySize(c), w = z.w, hh = z.h; if (w < 20 || hh < 20) return;
       var svg = newSvg(c.body, w, hh), dark = o.dark, n = o.cats.length;
-      var axC = dark ? 'rgba(255,255,255,.62)' : '#7a8186', grid = dark ? 'rgba(255,255,255,.12)' : '#eceeea', base = dark ? 'rgba(255,255,255,.3)' : '#d6d9d4';
+      var axC = dark ? 'rgba(255,255,255,.62)' : '#687075', grid = dark ? 'rgba(255,255,255,.12)' : '#eceeea', base = dark ? 'rgba(255,255,255,.3)' : '#d6d9d4';
       var ticks = o.ticks ? thin(o.ticks, hh - 40) : null;
       if (ticks && o.valueLabels && (w - 50) / o.cats.length < 44) ticks = null;
       var labW = 0; if (ticks) ticks.forEach(function (t) { labW = Math.max(labW, textW(o.tickFmt(t), 12)); });
@@ -423,7 +436,7 @@
         s('text', { x: x0 - 10, y: f1(sy(t) + 4), 'text-anchor': 'end', 'font-size': 12, fill: axC }, svg).textContent = o.tickFmt(t);
       });
       else s('line', { x1: x0, x2: x1, y1: y1, y2: y1, stroke: base, 'stroke-width': 1 }, svg);
-      rects = []; vlabels = []; var lastEnd = -1e9;
+      rects = []; vlabels = []; var cand = [];
       for (var i = 0; i < n; i++) {
         var cx = x0 + slot * (i + 0.5), isHi = i === o.hi;
         if (o.track) s('rect', { x: f1(cx - bw / 2), y: f1(y0), width: f1(bw), height: f1(y1 - y0), rx: Math.min(3, bw / 4), fill: dark ? 'rgba(0,0,0,.26)' : '#f1f2ef' }, svg);
@@ -431,15 +444,25 @@
         rects.push({ el: s('path', { fill: col }, svg), cx: cx, v: o.vals[i] });
         var lab = s('text', { x: f1(cx), y: hh - 4, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': isHi ? 700 : 400, fill: isHi ? (dark ? C.green : C.slate) : axC }, svg);
         lab.textContent = slot < 34 && n === 7 ? o.cats[i].charAt(0) : o.cats[i];
-        var lw2 = textW(lab.textContent, 12, isHi ? 700 : 400);
-        if (lab.textContent && cx - lw2 / 2 < lastEnd + 6 && !isHi) lab.textContent = ''; else if (lab.textContent) lastEnd = cx + lw2 / 2;
-        if (o.valueLabels && o.vals[i] > 0 && (slot >= 30 || isHi)) {
+        cand.push({ el: lab, i: i, x: cx, w: textW(lab.textContent, 12, isHi ? 700 : 400), pr: isHi ? 0 : (i === 0 || /^12 PM/.test(o.cats[i])) ? 1 : 2 + (i % 2) });
+        if (o.valueLabels && o.vals[i] > 0) {
           var vl = s('text', { x: f1(cx), 'text-anchor': 'middle', 'font-size': 12, 'font-weight': isHi ? 700 : 500, fill: dark ? '#fff' : C.slate }, svg);
-          var vv = o.vals[i];
-          vl.textContent = slot < 40 && vv >= 1000 ? (Math.round(vv / 100) / 10) + 'K' : o.valueFmt ? o.valueFmt(vv) : fmt(vv);
+          var vv = o.vals[i], full = o.valueFmt ? o.valueFmt(vv) : fmt(vv);
+          /* thousands only if the full figure cannot keep 3 px from its neighbour */
+          vl.textContent = !o.fullValues && vv >= 1000 && textW(full, 12, 700) + 3 > slot ? (Math.round(vv / 100) / 10) + 'K' : full;
           vlabels.push({ el: vl, i: i });
         }
       }
+      /* axis labels by priority; a label that would come within 6 px of a placed one is left out */
+      var placed = [];
+      cand.sort(function (a, b) { return a.pr - b.pr || a.i - b.i; }).forEach(function (cd) {
+        if (!cd.el.textContent) return;
+        var l = cd.x - cd.w / 2, r = cd.x + cd.w / 2, ok = true;
+        placed.forEach(function (pl) { if (l < pl[1] + 9 && r > pl[0] - 9) ok = false; });
+        if (ok) placed.push([l, r]); else { cd.el.textContent = ''; cd.cut = true; }
+      });
+      /* odd hours all or none, so the axis keeps an even rhythm */
+      if (cand.some(function (cd) { return cd.pr === 3 && cd.cut; })) cand.forEach(function (cd) { if (cd.pr === 3) cd.el.textContent = ''; });
       geom = { sy: sy, bw: bw, y1: y1, n: n };
       paint();
     };
@@ -463,17 +486,19 @@
     /* o: title, value(), unit, size, cap, dark, align */
     var c = card(o.title), P = 0;
     c.body.style.display = 'flex'; c.body.style.flexDirection = 'column'; c.body.style.justifyContent = o.valign || 'center';
-    var fig = h('div', 'ak-fig', c.body), num = h('span', 'ak-n', fig), unit = o.unit ? h('span', 'ak-u', fig, o.unit) : null;
-    var cap = o.cap ? h('p', 'ak-cap', c.body, o.cap) : null;
+    var pc = o.unit === '%', fig = h('div', 'ak-fig', c.body), num = h('span', 'ak-n', fig), unit = o.unit && !pc ? h('span', 'ak-u', fig, o.unit) : null;
+    var cap = null;
+    if (o.cap) { cap = h('p', 'ak-cap', c.body); [].concat(o.cap).forEach(function (line, i) { if (i) cap.appendChild(document.createElement('br')); cap.appendChild(document.createTextNode(line)); }); }
+    if (o.side) { c.body.style.flexDirection = 'row'; c.body.style.alignItems = 'flex-end'; c.body.style.justifyContent = 'space-between'; if (cap) { cap.style.textAlign = 'right'; cap.style.marginLeft = '12px'; } }
     c.draw = function () {
       var z = bodySize(c), size = typeof o.size === 'function' ? o.size(z.w, z.h) : o.size;
       num.style.fontSize = size + 'px';
       if (unit) { unit.style.fontSize = Math.max(12, Math.round(size * 0.4)) + 'px'; unit.style.marginLeft = Math.round(size * 0.14) + 'px'; }
-      if (cap) cap.style.marginTop = Math.round(Math.max(6, size * 0.2)) + 'px';
-      fitNum(num, fmt(o.value()), size, c.el.querySelector('.ak-t'));
+      if (cap && !o.side) cap.style.marginTop = Math.round(Math.max(6, size * 0.2)) + 'px';
+      fitNum(num, fmt(o.value()) + (pc ? '%' : ''), size, c.el.querySelector('.ak-t'));
       paint();
     };
-    function paint() { num.textContent = fmt(o.value() * easeOut(P)); }
+    function paint() { num.textContent = fmt(o.value() * easeOut(P)) + (pc ? '%' : ''); }
     c.set = function (p) { P = p; paint(); };
     c.live = paint;
     return c;
@@ -486,7 +511,7 @@
     o.items.forEach(function (it) {
       var r = h('div', 'ak-stat', c.body);
       var lab = h('p', 'ak-cap', r, it.label);
-      var fig = h('div', 'ak-fig', r); var n = h('span', 'ak-n', fig); var u = h('span', 'ak-u', fig, it.unit);
+      var fig = h('div', 'ak-fig', r); var n = h('span', 'ak-n', fig); var u = h('span', 'ak-u', fig, it.unit === '%' ? '' : it.unit);
       rows.push({ it: it, n: n, u: u, fig: fig, lab: lab });
     });
     c.draw = function () {
@@ -494,11 +519,11 @@
       rows.forEach(function (r) {
         r.n.style.fontSize = size + 'px'; r.u.style.fontSize = Math.max(12, Math.round(size * 0.46)) + 'px'; r.u.style.marginLeft = Math.round(size * 0.16) + 'px';
         r.fig.style.marginTop = '4px';
-        fitNum(r.n, fmt(r.it.value()), size, r.lab);
+        fitNum(r.n, fmt(r.it.value()) + (r.it.unit === '%' ? '%' : ''), size, r.lab);
       });
       paint();
     };
-    function paint() { rows.forEach(function (r) { r.n.textContent = fmt(r.it.value() * easeOut(P)); }); }
+    function paint() { rows.forEach(function (r) { r.n.textContent = fmt(r.it.value() * easeOut(P)) + (r.it.unit === '%' ? '%' : ''); }); }
     c.set = function (p) { P = p; paint(); };
     c.live = paint;
     return c;
@@ -559,31 +584,55 @@
     var S = DATA.speed;
     return trend({ title: title, max: 100, ticks: compact ? [0, 50, 100] : SPD_TICKS, tickFmt: pct,
       series: [{ pts: SERIES.feeder, color: C.slate, w: 1.5 }, { pts: SERIES.c11, color: '#6fb33a', w: 1.5 }, { pts: SERIES.c36, color: '#b4b9bc', w: 1.5 }],
-      legend: legend ? [{ label: compact ? 'Feeder' : 'Primary feeder', color: C.slate, value: S.feeder + '%' }, { label: 'C11', color: '#6fb33a', value: S.c11 + '%' }, { label: 'C36', color: '#b4b9bc', value: S.c36 + '%' }] : null });
+      legend: legend ? [{ label: 'Primary feeder', short: 'Feeder', color: C.slate, value: S.feeder + '%' }, { label: 'C11', color: '#6fb33a', value: S.c11 + '%' }, { label: 'C36', color: '#b4b9bc', value: S.c36 + '%' }] : null });
   }
   function speedGauge(title, v) { return gauge({ title: title, g: DATA.speed.gauge, value: k(v), unit: '%', tick: function (t) { return String(t); } }); }
   function tphGauge(title, dark) { return gauge({ title: title, g: DATA.c2.gauge, value: tphNow, unit: 'TPH', dark: dark, tick: function (t) { return t >= 1000 ? '1K' : String(t); } }); }
   function weekBars(title, vals, max, ticks, opts) {
     opts = opts || {};
     return bars({ title: title, cats: DATA.days, vals: vals, max: max, ticks: ticks, tickFmt: fmt, hi: DATA.today, valueLabels: opts.valueLabels !== false,
-      color: opts.dark ? 'rgba(138,225,77,.42)' : '#c5ccbf', hiColor: opts.dark ? C.green : C.deep, dark: opts.dark, track: opts.track, barMax: opts.barMax || 40 });
+      color: opts.dark ? 'rgba(138,225,77,.42)' : '#c5ccbf', hiColor: opts.dark ? C.green : C.deep, dark: opts.dark, track: opts.track, barMax: opts.barMax || 40, fullValues: opts.fullValues, barRatio: opts.barRatio });
   }
   function hourBars(title, compact) {
     var D = DATA.dumps, n = D.hours.length;
-    return bars({ title: title, cats: compact ? D.axis.map(function (a, i) { return i % 2 ? '' : (i === 2 ? '8 AM' : i === 6 ? '12 PM' : a); }) : D.axis, vals: D.hours.map(function (x) { return x[1]; }), max: 20, ticks: compact ? null : [0, 5, 10, 15, 20], tickFmt: fmt,
+    return bars({ title: title, cats: D.axis, vals: D.hours.map(function (x) { return x[1]; }), max: 20, ticks: compact ? null : [0, 5, 10, 15, 20], tickFmt: fmt,
       hi: D.current, valueLabels: true, color: '#c5ccbf', hiColor: C.deep, barMax: 30, barRatio: 0.62 });
   }
   function totalFig(title, cap, sizeFn) { return figure({ title: title, value: k(DATA.c2.totalTons), unit: 'Tons', size: sizeFn, cap: cap }); }
 
+  /* pane shapes: mini (a 16:9 phone pane), square (phones), mid (about 4:3), wide (16:9) */
+  function shape(W, H) { var r = H / W; return H < 230 ? 'mini' : r >= 0.9 ? 'square' : r > 0.62 ? 'mid' : 'wide'; }
+
   /* layout: { theme, header (title or null), pad, gap, cols, rows, areas, items: [[area, comp]] } */
   var VIEWS = {
     full: function (W, H) {
+      /* large phones and small tablets: a square screen, gauge beside its trend */
+      if (W >= 400 && H / W >= 0.8 && H / W < 1.3) return { theme: 'light', header: 'Production', cols: '1fr 1.2fr', rows: '1.25fr 76px 1fr',
+        areas: '"tph trend" "tot dumps" "spd spd"',
+        items: [
+          ['tph', tphGauge('C2 tons per hour')],
+          ['trend', tphTrend('C2 tons per hour, today')],
+          ['tot', totalFig('Total tons', null, function () { return 24; })],
+          ['dumps', figure({ title: 'Dumps today', value: k(DATA.dumps.total), size: function () { return 24; } })],
+          ['spd', speedTrend('Feeder and belt speed', true, true)]
+        ] };
       if (W >= 560 && W < 720) return { theme: 'light', header: 'Production', cols: Math.round(clamp(W * 0.23, 132, 160)) + 'px 1fr 1.5fr', rows: '1.25fr 1fr',
         areas: '"dumps tph trend" "dumps tot spd"',
         items: [
           ['dumps', dumpList({ title: 'Dump count' })],
           ['tph', tphGauge('C2 tons per hour')],
-          ['tot', totalFig('C2 total tons', 'Today since 7:05 AM', function (w) { return clamp(Math.round(w * 0.2), 22, 36); })],
+          ['tot', totalFig('C2 total tons', ['Today since 7:05 AM', DATA.dumps.total + ' dumps'], function (w) { return clamp(Math.round(w * 0.2), 22, 36); })],
+          ['trend', tphTrend('C2 tons per hour, today')],
+          ['spd', speedTrend('Feeder and belt speed', true, true)]
+        ] };
+      /* 2:1 (the menu preview): the headline gauge and the total, each beside a trend */
+      if (W >= 720 && H / W < 0.53) return { theme: 'light', header: 'Production', cols: Math.round(clamp(W * 0.21, 132, 176)) + 'px 1fr 1.05fr', rows: '1.12fr 1fr',
+        areas: '"dumps tph trend" "dumps tot spd"',
+        items: [
+          ['dumps', dumpList({ title: 'Dump count' })],
+          ['tph', gaugeWith({ title: 'C2 tons per hour', g: DATA.c2.gauge, value: tphNow, unit: 'TPH', size: 18, split: 40,
+            items: [{ label: 'C2 average', value: k(DATA.c2.avgTph[DATA.today]), unit: 'TPH' }, { label: 'C3 average', value: k(DATA.c3.avgTph[DATA.today]), unit: 'TPH' }] })],
+          ['tot', totalFig('C2 total tons', ['Today since 7:05 AM', DATA.dumps.total + ' dumps'], function () { return 40; })],
           ['trend', tphTrend('C2 tons per hour, today')],
           ['spd', speedTrend('Feeder and belt speed', true, true)]
         ] };
@@ -597,7 +646,7 @@
             ['c11', speedGauge('C11 speed', DATA.speed.c11)],
             ['spd', speedTrend('Feeder and belt speed', true, true)],
             ['tph', gaugeWith({ title: 'C2 tons per hour', g: DATA.c2.gauge, value: tphNow, unit: 'TPH', size: 18, split: 42,
-              items: [{ label: 'Average today', value: k(DATA.c2.avgTph[DATA.today]), unit: 'TPH' }, { label: 'C3 average', value: k(DATA.c3.avgTph[DATA.today]), unit: 'TPH' }] })],
+              items: [{ label: 'C2 average', value: k(DATA.c2.avgTph[DATA.today]), unit: 'TPH' }, { label: 'C3 average', value: k(DATA.c3.avgTph[DATA.today]), unit: 'TPH' }] })],
             ['tot', totalFig('C2 total tons', null, function (w, hh) { return clamp(Math.round(hh * 0.78), 22, 38); })],
             ['trend', tphTrend('C2 tons per hour')]
           ] };
@@ -622,50 +671,69 @@
         ] };
     },
     tph: function (W, H) {
-      var avg = { label: 'C2 average while running', value: k(DATA.c2.avgTph[DATA.today]), unit: 'TPH' },
-        avg3 = { label: 'C3 average while running', value: k(DATA.c3.avgTph[DATA.today]), unit: 'TPH' };
-      if (H < 230) return { theme: 'light', header: null, cols: '0.9fr 1.5fr', rows: '1fr', areas: '"g t"',
+      var sh = shape(W, H);
+      var avg = { label: 'C2 average', value: k(DATA.c2.avgTph[DATA.today]), unit: 'TPH' },
+        avg3 = { label: 'C3 average', value: k(DATA.c3.avgTph[DATA.today]), unit: 'TPH' };
+      if (sh === 'mini') return { theme: 'light', header: null, cols: '0.9fr 1.5fr', rows: '1fr', areas: '"g t"',
         items: [['g', tphGauge('C2 tons per hour')], ['t', tphTrend('Today', false)]] };
-      if (W < 300) return { theme: 'light', header: 'Tons per hour', cols: '1fr', rows: '1fr 58px', areas: '"g" "a"',
-        items: [['g', tphGauge('C2 tons per hour')], ['a', figure({ title: 'C2 average while running', value: avg.value, unit: 'TPH', size: function () { return 20; } })]] };
-      if (W < 480) return { theme: 'light', header: 'Tons per hour', cols: '1fr', rows: '1.4fr 1fr', areas: '"g" "t"',
-        items: [['g', gaugeWith({ title: 'C2 tons per hour', g: DATA.c2.gauge, value: tphNow, unit: 'TPH', size: 18, split: 46, items: [{ label: 'Average today', value: avg.value, unit: 'TPH' }, { label: 'C3 average', value: avg3.value, unit: 'TPH' }] })], ['t', tphTrend('C2 tons per hour, today')]] };
+      if (sh === 'square' && W < 300) return { theme: 'light', header: 'Tons per hour', cols: '1fr', rows: '1fr 58px', areas: '"g" "a"',
+        items: [['g', tphGauge('C2 tons per hour')], ['a', figure({ title: 'C2 average', value: avg.value, unit: 'TPH', size: function () { return 20; } })]] };
+      if (sh === 'square') return { theme: 'light', header: 'Tons per hour', cols: '1fr', rows: '1.4fr 1fr', areas: '"g" "t"',
+        items: [['g', gaugeWith({ title: 'C2 tons per hour', g: DATA.c2.gauge, value: tphNow, unit: 'TPH', size: 18, split: 46, items: [avg, avg3] })], ['t', tphTrend('C2 tons per hour, today')]] };
+      if (sh === 'mid') return { theme: 'light', header: 'Tons per hour', cols: '1.25fr 1fr', rows: '1.1fr 1fr', areas: '"g a" "t t"',
+        items: [['g', tphGauge('C2 tons per hour')], ['a', stats({ items: [avg, avg3], size: function (w, hh) { return clamp(Math.round(Math.min(w * 0.15, hh * 0.2)), 18, 30); } })], ['t', tphTrend('C2 tons per hour, today')]] };
       return { theme: 'light', header: 'Tons per hour', cols: '0.92fr 2fr', rows: '1.8fr 1fr', areas: '"g t" "a t"',
         items: [['g', tphGauge('C2 tons per hour')], ['a', stats({ items: [avg, avg3], size: function (w, hh) { return clamp(Math.round(hh * 0.17), 16, 24); } })], ['t', tphTrend('C2 tons per hour, today')]] };
     },
     tons: function (W, H) {
+      var sh = shape(W, H);
       var daily = function (compact) { return weekBars('C2 daily total tons', DATA.c2.dailyTons, 7000, compact ? null : [0, 2000, 4000, 6000], { barMax: 40 }); };
-      var cap = 'Today since 7:05 AM, ' + DATA.dumps.total + ' dumps';
-      if (H < 230) return { theme: 'light', header: null, cols: '0.8fr 1.5fr', rows: '1fr', areas: '"n b"',
+      var avgBars = function () { return weekBars('C2 average TPH, by day', DATA.c2.avgTph, 1000, [0, 250, 500, 750], { barMax: 40 }); };
+      var cap = ['Today since 7:05 AM', DATA.dumps.total + ' dumps'];
+      if (sh === 'mini') return { theme: 'light', header: null, cols: '0.8fr 1.5fr', rows: '1fr', areas: '"n b"',
         items: [['n', totalFig('Total tons', null, function (w) { return clamp(Math.round(w * 0.2), 18, 30); })], ['b', daily(true)]] };
-      if (W < 480) return { theme: 'light', header: 'Total tons', cols: '1fr', rows: '84px 1fr', areas: '"n" "b"',
-        items: [['n', totalFig('C2 total tons', cap, function () { return 30; })], ['b', daily(false)]] };
+      if (sh === 'square') return { theme: 'light', header: 'Total tons', cols: '1fr', rows: '96px 1fr', areas: '"n" "b"',
+        items: [['n', figure({ title: 'C2 total tons', value: k(DATA.c2.totalTons), unit: 'Tons', cap: W < 340 ? cap.join(', ') : cap, side: W >= 340, size: function (w) { return clamp(Math.round(w * 0.12), 24, 30); } })], ['b', daily(false)]] };
+      if (sh === 'mid') {
+        var three = H >= 500;
+        return { theme: 'light', header: 'Total tons', cols: '1fr', rows: three ? '88px 1fr 1fr' : '88px 1fr', areas: three ? '"n" "b" "a"' : '"n" "b"',
+          items: [['n', figure({ title: 'C2 total tons', value: k(DATA.c2.totalTons), unit: 'Tons', cap: cap, side: true, size: function (w, hh) { return clamp(Math.round(hh * 0.62), 26, 40); } })], ['b', daily(false)]].concat(three ? [['a', avgBars()]] : []) };
+      }
       return { theme: 'light', header: 'Total tons', cols: '0.9fr 2fr', rows: '1fr 1fr', areas: '"n b" "n a"',
-        items: [['n', totalFig('C2 total tons', cap, function (w) { return clamp(Math.round(w * 0.25), 28, 64); })], ['b', daily(false)],
-          ['a', weekBars('C2 average TPH while primary feeder running', DATA.c2.avgTph, 1000, [0, 250, 500, 750], { barMax: 40 })]] };
+        items: [['n', totalFig('C2 total tons', cap, function (w) { return clamp(Math.round(w * 0.25), 28, 64); })], ['b', daily(false)], ['a', avgBars()]] };
     },
     dumps: function (W, H) {
+      var sh = shape(W, H);
       var fig = function (size, mini) { return figure({ title: mini ? 'Dumps' : 'Total dumps today', value: k(DATA.dumps.total), size: size, cap: mini ? null : 'About ' + DATA.dumps.tonsEach + ' tons each' }); };
-      if (H < 230) return { theme: 'light', header: null, cols: '0.7fr 1.6fr', rows: '1fr', areas: '"n b"',
+      if (sh === 'mini') return { theme: 'light', header: null, cols: '0.7fr 1.6fr', rows: '1fr', areas: '"n b"',
         items: [['n', fig(function (w) { return clamp(Math.round(w * 0.28), 20, 34); }, true)], ['b', hourBars('Dumps by hour', true)]] };
-      if (W < 480) return { theme: 'light', header: 'Dump count', cols: '1fr', rows: '84px 1fr', areas: '"n" "b"',
+      if (sh === 'square' || (sh === 'mid' && H < 380)) return { theme: 'light', header: 'Dump count', cols: '1fr', rows: '84px 1fr', areas: '"n" "b"',
         items: [['n', fig(function () { return 32; })], ['b', hourBars('Dumps by hour', true)]] };
       return { theme: 'light', header: 'Dump count', cols: 'minmax(0,0.78fr) minmax(0,1.55fr)', rows: '104px 1fr', areas: '"l n" "l b"',
         items: [['l', dumpList({ title: 'Hour by hour' })], ['n', fig(function () { return 34; })], ['b', hourBars('Dumps by hour', false)]] };
     },
     speed: function (W, H) {
-      var S = DATA.speed;
-      var sm = W < 480 || H < 230;
+      var S = DATA.speed, sh = shape(W, H);
+      var sm = sh === 'square' || sh === 'mini';
       var gs = [['a', speedGauge(sm ? 'Feeder' : 'Primary feeder', S.feeder)], ['b', speedGauge(sm ? 'C11' : 'C11 speed', S.c11)], ['c', speedGauge(sm ? 'C36' : 'C36 speed', S.c36)]];
-      var side = function () { return gaugeWith({ title: 'Primary feeder', g: S.gauge, value: k(S.feeder), unit: '%', tick: String, size: 18, split: 40,
+      var others = [{ label: 'C11 speed', value: k(S.c11), unit: '%' }, { label: 'C36 speed, stopped', value: k(S.c36), unit: '%' }];
+      var side = function () { return gaugeWith({ title: 'Primary feeder', g: S.gauge, value: k(S.feeder), unit: '%', tick: String, size: 18, split: 42,
         items: [{ label: 'C11', value: k(S.c11), unit: '%' }, { label: 'C36, stopped', value: k(S.c36), unit: '%' }] }); };
-      if (H < 230 && W < 300) return { theme: 'light', header: null, cols: '1fr', rows: '1fr', areas: '"a"', items: [['a', side()]] };
-      if (H < 230) return { theme: 'light', header: null, cols: '1fr 1fr 1fr', rows: '1fr', areas: '"a b c"', items: gs };
-      if (W < 300) return { theme: 'light', header: 'Feeder and belt speed', cols: '1fr', rows: '1fr', areas: '"a"', items: [['a', side()]] };
-      if (W < 480) return { theme: 'light', header: 'Feeder and belt speed', cols: '1fr 1fr 1fr', rows: '0.85fr 1fr', areas: '"a b c" "t t t"',
+      if (sh === 'mini' && W < 300) return { theme: 'light', header: null, cols: '1fr', rows: '1fr', areas: '"a"', items: [['a', side()]] };
+      if (sh === 'mini') return { theme: 'light', header: null, cols: '1fr 1fr 1fr', rows: '1fr', areas: '"a b c"', items: gs };
+      if (sh === 'square' && W < 300) return { theme: 'light', header: 'Feeder and belt speed', cols: '1fr', rows: '1fr', areas: '"a"', items: [['a', side()]] };
+      if (sh === 'square') return { theme: 'light', header: 'Feeder and belt speed', cols: '1fr 1fr 1fr', rows: '0.85fr 1fr', areas: '"a b c" "t t t"',
         items: gs.concat([['t', speedTrend('Speed today', false, true)]]) };
-      return { theme: 'light', header: 'Feeder and belt speed', cols: '1fr 1fr 1fr', rows: '1.35fr 1fr', areas: '"a b c" "t t t"',
+      /* about 4:3: the trend keeps at least 110 px of plot; on short panes the feeder gauge leads and C11 / C36 are figures */
+      if (sh === 'mid' && H >= 400) return { theme: 'light', header: 'Feeder and belt speed', cols: '1fr 1fr 1fr', rows: 'minmax(0,1fr) 206px', areas: '"a b c" "t t t"',
         items: gs.concat([['t', speedTrend('Speed today', true, false)]]) };
+      if (sh === 'mid') return { theme: 'light', header: 'Feeder and belt speed', cols: '1fr 1.45fr', rows: '1.25fr 1fr', areas: '"a t" "s t"',
+        items: [['a', speedGauge('Primary feeder', S.feeder)], ['s', stats({ items: others, size: function () { return 20; } })], ['t', speedTrend('Speed today', true, true)]] };
+      /* 16:9: three gauges over a 206 px trend when the pane is tall enough, else the feeder leads and the trend runs full height */
+      if (H >= 430) return { theme: 'light', header: 'Feeder and belt speed', cols: '1fr 1fr 1fr', rows: 'minmax(0,1fr) 206px', areas: '"a b c" "t t t"',
+        items: gs.concat([['t', speedTrend('Speed today', true, false)]]) };
+      return { theme: 'light', header: 'Feeder and belt speed', cols: '1fr 1.7fr', rows: '1.3fr 1fr', areas: '"a t" "s t"',
+        items: [['a', speedGauge('Primary feeder', S.feeder)], ['s', stats({ items: others, size: function () { return 20; } })], ['t', speedTrend('Speed today', true, false)]] };
     },
     home: function (W, H) {
       var narrow = W < 400;
@@ -676,9 +744,9 @@
           ['t', tphTrend(null, true)]] };
     },
     week: function (W, H) {
-      return { theme: 'dark', title: 'C2 daily total tons', sub: 'Tons this week, today so far', pad: W < 400 ? [20, 16, 14] : [24, 25, 18],
+      return { theme: 'dark', title: 'C2 daily total tons', sub: 'Tons this week, today so far', pad: W < 300 ? [18, 8, 12] : W < 400 ? [20, 16, 14] : [24, 25, 18],
         cols: '1fr', rows: '1fr', areas: '"b"',
-        items: [['b', weekBars(null, DATA.c2.dailyTons, 7000, [0, 2000, 4000, 6000], { dark: true, track: true, barMax: 34 })]] };
+        items: [['b', weekBars(null, DATA.c2.dailyTons, 7000, [0, 2000, 4000, 6000], { dark: true, track: true, barMax: 34, fullValues: true, barRatio: W < 300 ? 0.66 : null })]] };
     }
   };
 
@@ -788,9 +856,9 @@
     if (RM) return;
     driftT = setTimeout(function () {
       if (anyLive()) {
-        var from = live.tph, to = Math.round(DATA.c2.tph * (1 + (Math.random() * 2 - 1) * DATA.drift)), t0 = performance.now();
-        if (Math.abs(to - from) < 4) to = from + (to >= from ? 6 : -6);
-        to = clamp(to, Math.round(DATA.c2.tph * (1 - DATA.drift)), Math.round(DATA.c2.tph * (1 + DATA.drift)));
+        var lo = DATA.c2.tph - DATA.drift, hi = DATA.c2.tph + DATA.drift, from = Math.round(live.tph), t0 = performance.now();
+        var to = lo + Math.floor(Math.random() * (hi - lo + 1));
+        if (Math.abs(to - from) < 2) to = clamp(from + (from > DATA.c2.tph ? -3 : 3), lo, hi);
         (function step(now) {
           var p = clamp((now - t0) / 1100, 0, 1);
           live.tph = from + (to - from) * easeInOut(p);
@@ -846,5 +914,5 @@
     if (c) c.replay();
   }
 
-  window.ASIKPI = { version: '1.0.0', data: DATA, series: SERIES, views: Object.keys(VIEWS), mount: mount, mountAll: mountAll, replay: replay, controllers: CTRLS };
+  window.ASIKPI = { version: '1.0.1', data: DATA, series: SERIES, views: Object.keys(VIEWS), mount: mount, mountAll: mountAll, replay: replay, controllers: CTRLS };
 })();

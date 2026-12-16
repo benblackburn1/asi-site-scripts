@@ -5,6 +5,8 @@
  * this script returns the site to its designed, static state.
  *
  * CHANGELOG (newest first)
+ * v1.16.1 2026-12-16  KPI dashboards review fixes (asi-kpi.js 1.0.1): pane layouts for the 4:3 shapes at 992-1279 and
+ *                     480-767, no cut-off labels, every hourly dump value shown, steady live reading, stronger grey text.
  * v1.16.0 2026-12-16  Live KPI dashboards: new kpiDashboards module. A [data-asi-kpi="<view>"] mount holds a still of the
  *                     finished view; on pages that have one, asi-kpi.js is fetched from this file's own commit and draws
  *                     the live view in its place (needles swing up, trends draw to "now", bars rise, then the tons per
@@ -118,7 +120,7 @@
 (function () {
   'use strict';
   if (window.__asiExperience) return;
-  window.__asiExperience = '1.16.0';
+  window.__asiExperience = '1.16.1';
 
   var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var TOUCH = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
